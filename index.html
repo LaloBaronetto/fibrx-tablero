@@ -1747,15 +1747,20 @@ function formatoNumeroON(value,max=2){
     ? n.toLocaleString("es-AR",{minimumFractionDigits:max===0?0:2,maximumFractionDigits:max})
     : "No disponible";
 }
-function precioUnitarioON(precioBase100){
-  const n=Number(precioBase100);
-  return precioBase100!==null&&precioBase100!==undefined&&precioBase100!==""&&Number.isFinite(n)
-    ? n/100 : null;
+function precioEspecieON(valor){
+  const n=Number(valor);
+  return valor!==null&&valor!==undefined&&valor!==""&&Number.isFinite(n)
+    ? n : null;
 }
 function fechaHoraON(value){
   if(!value)return "Fecha no informada";
   const d=new Date(value);
   return Number.isNaN(d.getTime())?escHTML(value):d.toLocaleString("es-AR",{dateStyle:"medium",timeStyle:"short",timeZone:"America/Argentina/Buenos_Aires"})+" (Argentina)";
+}
+function indicadorProveedorON(valor,habilitado,sufijo){
+  if(!habilitado)return "No publicable";
+  const texto=formatoNumeroON(valor,2);
+  return texto==="No disponible"?"No publicable":texto+sufijo;
 }
 function renderCatalogoONS(data){
   const host=document.getElementById("catalogoOns");
@@ -1770,14 +1775,14 @@ function renderCatalogoONS(data){
     const nombre=m?.nombre||item?.ticker||"ON";
     const moneda=String(m?.moneda_precio_especie||m?.precio_especie_moneda||"");
     const precioBase100=m?.precio_especie;
-    const precioVN=precioUnitarioON(precioBase100);
+    const precioMostrado=precioEspecieON(precioBase100);
     const prefijo=/ARS/i.test(moneda)?"ARS ":(/USD/i.test(moneda)?moneda+" ":(moneda?moneda+" ":""));
-    const precioTexto=precioOK&&precioVN!==null
-      ? prefijo+formatoNumeroON(precioVN,4) : "No publicable";
+    const precioTexto=precioOK&&precioMostrado!==null
+      ? prefijo+formatoNumeroON(precioMostrado,2) : "No publicable";
     const precioReferencia100=precioBase100!==null&&precioBase100!==undefined&&Number.isFinite(Number(precioBase100))
       ? prefijo+formatoNumeroON(precioBase100,2)+" cada 100 VN" : "Base de cotización no informada";
-    const tirTexto=tirOK?formatoNumeroON(m?.tir_api_pct,2)+"%":"No publicable";
-    const durTexto=durationOK?formatoNumeroON(m?.duration_api,2)+" años":"No publicable";
+    const tirTexto=indicadorProveedorON(m?.tir_api_pct,tirOK,"%");
+    const durTexto=indicadorProveedorON(m?.duration_api,durationOK," años");
     const estadoContrato=m?.validacion_contractual?.estado||c?.validacion_contractual?.estado||"PENDIENTE_VERIFICACION";
     const vencApi=m?.vencimiento_api;
     const vencMaestro=item?.maestro_contractual?.fecha_vencimiento;
@@ -1799,7 +1804,7 @@ function renderCatalogoONS(data){
         <div><div class="on-ticker">${escHTML(item?.ticker)}</div><h3>${escHTML(nombre)}</h3><p class="dim">${escHTML(emisor)}</p></div>
         <span class="badge ${precioOK?"ok":"no-elegible"}">${precioOK?"Precio publicable":"Precio no publicable"}</span>
       </div>
-      <div class="on-precio"><span class="dim">Precio por 1 valor nominal (VN) · ${escHTML(moneda||"moneda no informada")}</span><strong>${escHTML(precioTexto)}</strong><small class="dim">Cotización API: ${escHTML(precioReferencia100)} · Base 100 VN</small></div>
+      <div class="on-precio"><span class="dim">Precio de cotización de la especie · ${escHTML(moneda||"moneda no informada")} · base 100 VN</span><strong>${escHTML(precioTexto)}</strong><small class="dim">Valor recibido de la API: ${escHTML(precioReferencia100)}. Se muestra sin conversión ni división.</small></div>
       <div class="on-metricas">
         <div class="on-metrica"><span>TIR · CompararFondos</span><strong>${escHTML(tirTexto)}</strong></div>
         <div class="on-metrica"><span>Duration · CompararFondos</span><strong>${escHTML(durTexto)}</strong></div>
@@ -1843,15 +1848,13 @@ function renderComparacionONS(monto, meses){
     const durOK=c?.duration_proveedor?.publicable===true;
     const moneda=String(m?.moneda_precio_especie||m?.precio_especie_moneda||"No informada");
     const precioBase100=m?.precio_especie;
-    const precioVN=precioOK?precioUnitarioON(precioBase100):null;
-    const precioTxt=precioVN!==null
-      ? `${moneda} ${formatoNumeroON(precioVN,4)}` : "No publicable";
+    const precioMostrado=precioOK?precioEspecieON(precioBase100):null;
+    const precioTxt=precioMostrado!==null
+      ? `${moneda} ${formatoNumeroON(precioMostrado,2)}` : "No publicable";
     const precioReferencia100=precioBase100!==null&&precioBase100!==undefined&&Number.isFinite(Number(precioBase100))
       ? `${moneda} ${formatoNumeroON(precioBase100,2)} cada 100 VN` : "";
-    const tir=tirOK&&m?.tir_api_pct!==null&&m?.tir_api_pct!==undefined
-      ? `${formatoNumeroON(m.tir_api_pct,2)}%` : "No publicable";
-    const duration=durOK&&m?.duration_api!==null&&m?.duration_api!==undefined
-      ? `${formatoNumeroON(m.duration_api,2)} años` : "No publicable";
+    const tir=indicadorProveedorON(m?.tir_api_pct,tirOK,"%");
+    const duration=indicadorProveedorON(m?.duration_api,durOK," años");
     const venc=m?.vencimiento_api;
     const fechaVenc=venc?new Date(`${String(venc).slice(0,10)}T12:00:00`):null;
     const venceAntes=fechaVenc&&!Number.isNaN(fechaVenc.getTime())&&fechaVenc<fechaFin;
@@ -1871,7 +1874,7 @@ function renderComparacionONS(monto, meses){
     return `<article class="tarjeta on-card">
       <div class="on-card-head"><div><div class="on-ticker">${escHTML(item?.ticker||"ON")}</div><h3>${escHTML(m?.nombre||item?.ticker||"Obligación Negociable")}</h3></div>
       <span class="badge ${precioOK?"ok":"no-elegible"}">${precioOK?"Precio publicable":"Precio no publicable"}</span></div>
-      <div class="on-precio"><span class="dim">Precio por 1 valor nominal (VN)</span><strong>${escHTML(precioTxt)}</strong><small class="dim">${escHTML(precioReferencia100)} · Cotización original normalizada desde base 100 VN</small></div>
+      <div class="on-precio"><span class="dim">Precio de cotización de la especie · base 100 VN</span><strong>${escHTML(precioTxt)}</strong><small class="dim">${escHTML(precioReferencia100)} · Valor recibido de la API, sin conversión ni división</small></div>
       <div class="on-metricas">
         <div class="on-metrica"><span>TIR · CompararFondos</span><strong>${escHTML(tir)}</strong></div>
         <div class="on-metrica"><span>Duration · CompararFondos</span><strong>${escHTML(duration)}</strong></div>
