@@ -34,6 +34,14 @@ jobs:
       - name: Validar sintaxis del motor ON
         run: python -m py_compile ingesta_ons.py
 
+      - name: Configurar Node.js para pruebas de la calculadora ON
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Probar cálculos y controles de la calculadora ON
+        run: npm test
+
       - name: Ejecutar consulta real de fuentes ON
         id: ingesta
         continue-on-error: true
@@ -122,6 +130,15 @@ jobs:
                   raise SystemExit(
                       f"ERROR: faltan controles de publicación para {item.get('ticker')}"
                   )
+              mercado = item["mercado"]
+              if not isinstance(mercado.get("precio_especie"), (int, float)):
+                  raise SystemExit(
+                      f"ERROR: precio_especie no numérico para {item.get('ticker')}"
+                  )
+              if mercado["precio_especie"] <= 0:
+                  raise SystemExit(
+                      f"ERROR: precio_especie no positivo para {item.get('ticker')}"
+                  )
 
           evidencia = Path("ons_evidencia.zip")
           if not evidencia.is_file() or evidencia.stat().st_size == 0:
@@ -143,7 +160,7 @@ jobs:
               print(
                   item["ticker"],
                   "| estado:", mercado.get("estado"),
-                  "| precio especie:", mercado.get("precio_especie"),
+                  "| precio especie API (100 VN):", mercado.get("precio_especie"),
                   "| moneda:", mercado.get("moneda_precio_especie"),
                   "| TIR proveedor:", mercado.get("tir_api_pct"),
                   "| duration proveedor:", mercado.get("duration_api"),
